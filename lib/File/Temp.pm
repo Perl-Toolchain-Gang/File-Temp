@@ -692,6 +692,19 @@ sub _is_safe {
     return 0;
   }
 
+  # Check for unsafe symlinks (CVE-2011-4116)
+  # stat() follows symlinks, so a symlink owned by an attacker pointing to a
+  # safe directory would pass the ownership check above. We must also verify
+  # the symlink entry itself is owned by root or the current user.
+  my @linfo = lstat($path);
+  if (scalar(@linfo) && -l _) {
+    if ($linfo[4] > File::Temp->top_system_uid() && $linfo[4] != $>) {
+      $$err_ref = "Symlink '$path' is owned by uid $linfo[4], not by root or the current user"
+        if ref($err_ref);
+      return 0;
+    }
+  }
+
   # check whether group or other can write file
   # use 066 to detect either reading or writing
   # use 022 to check writability
