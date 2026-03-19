@@ -138,6 +138,79 @@ Filehandles returned by these functions support the seekable methods.
 
 =cut
 
+=head1 EXPORTS
+
+The following symbols are available for export.  They can be requested
+individually or via the export tags described below.
+
+=head2 Default exports
+
+These symbols are exported into the caller's namespace when you write
+C<use File::Temp;> (i.e. they are in C<@EXPORT>):
+
+=over 4
+
+=item B<tmpnam>, B<tmpfile>
+
+POSIX-compatibility functions (see L</"POSIX FUNCTIONS">).
+
+=item B<mktemp>, B<mkstemp>, B<mkstemps>, B<mkdtemp>
+
+C library compatibility functions (see L</"MKTEMP FUNCTIONS">).
+
+=item B<SEEK_SET>, B<SEEK_CUR>, B<SEEK_END>
+
+File-seek constants re-exported from L<IO::Seekable>.  They are included
+in the default export set because C<File::Temp> filehandles are seekable
+and the constants are commonly needed when seeking within temporary files,
+e.g. C<< $fh->seek(0, SEEK_SET) >>.
+
+=back
+
+=head2 Export tags
+
+=over 4
+
+=item C<:POSIX>
+
+Exports C<tmpnam> and C<tmpfile>.
+
+=item C<:mktemp>
+
+Exports C<mktemp>, C<mkstemp>, C<mkstemps>, and C<mkdtemp>.
+
+=item C<:seekable>
+
+Exports C<SEEK_SET>, C<SEEK_CUR>, and C<SEEK_END>.
+
+=back
+
+=head2 Available on request
+
+These symbols are in C<@EXPORT_OK> but are B<not> exported by default:
+
+=over 4
+
+=item B<tempfile>, B<tempdir>
+
+The primary interface for creating temporary files and directories.
+
+=item B<unlink0>
+
+Safe unlink function; see L</"unlink0">.
+
+=item B<cleanup>
+
+Force removal of all temporary files/directories; see L</"cleanup">.
+
+=back
+
+To suppress all exports (e.g. when using the OO interface only), write:
+
+  use File::Temp ();
+
+=cut
+
 # Toolchain targets v5.8.1, but we'll try to support back to v5.6 anyway.
 # It might be possible to make this v5.5, but many v5.6isms are creeping
 # into the code and tests.
