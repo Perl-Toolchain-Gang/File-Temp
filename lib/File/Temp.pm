@@ -231,14 +231,17 @@ use constant HIGH     => 2;
 # OPENFLAGS. If we defined the flag to use with Sysopen here this gives
 # us an optimisation when many temporary files are requested
 
-my $OPENFLAGS = O_CREAT | O_EXCL | O_RDWR;
+# $BASEFLAGS holds O_CREAT|O_EXCL plus platform-specific flags (but not the
+# read/write mode).  The mode (O_RDWR by default, or a caller-supplied value
+# such as O_WRONLY) is ORed in at open time so that the MODE option works.
+my $BASEFLAGS = O_CREAT | O_EXCL;
 my $LOCKFLAG;
 
 unless ($^O eq 'MacOS') {
   for my $oflag (qw/ NOFOLLOW BINARY LARGEFILE NOINHERIT /) {
     my ($bit, $func) = (0, "Fcntl::O_" . $oflag);
     no strict 'refs';
-    $OPENFLAGS |= $bit if eval {
+    $BASEFLAGS |= $bit if eval {
       # Make sure that redefined die handlers do not cause problems
       # e.g. CGI::Carp
       local $SIG{__DIE__} = sub {};
@@ -255,6 +258,9 @@ unless ($^O eq 'MacOS') {
   };
 }
 
+# Keep $OPENFLAGS for any code that still references it directly.
+my $OPENFLAGS = $BASEFLAGS | O_RDWR;
+
 # On some systems the O_TEMPORARY flag can be used to tell the OS
 # to automatically remove the file when it is closed. This is fine
 # in most cases but not if tempfile is called with UNLINK=>0 and
@@ -262,13 +268,16 @@ unless ($^O eq 'MacOS') {
 # be passed to another routine. This happens on windows. We overcome
 # this by using a second open flags variable
 
-my $OPENTEMPFLAGS = $OPENFLAGS;
+# $TEMPEXTRAFLAGS holds only O_TEMPORARY (or 0 if not available).
+# It is ORed into the final flags when unlink_on_close is requested,
+# independently of the read/write mode.
+my $TEMPEXTRAFLAGS = 0;
 unless ($^O eq 'MacOS') {
   for my $oflag (qw/ TEMPORARY /) {
     my ($bit, $func) = (0, "Fcntl::O_" . $oflag);
     local($@);
     no strict 'refs';
-    $OPENTEMPFLAGS |= $bit if eval {
+    $TEMPEXTRAFLAGS |= $bit if eval {
       # Make sure that redefined die handlers do not cause problems
       # e.g. CGI::Carp
       local $SIG{__DIE__} = sub {};
@@ -278,6 +287,8 @@ unless ($^O eq 'MacOS') {
     };
   }
 }
+
+my $OPENTEMPFLAGS = $OPENFLAGS | $TEMPEXTRAFLAGS;
 
 # Private hash tracking which files have been created by each process id via the OO interface
 my %FILES_CREATED_BY_OBJECT;
@@ -345,6 +356,7 @@ sub _gettemp {
                  "suffixlen"        => 0,
                  "unlink_on_close"  => 0,
                  "use_exlock"       => 0,
+                 "open_mode"        => O_RDWR,
                  "ErrStr"           => \$tempErrStr,
                  "file_permissions" => undef,
                 );
@@ -505,14 +517,14 @@ sub _gettemp {
 
       # Attempt to open the file
       my $open_success = undef;
+      my $open_mode = $options{open_mode};
       if ( $^O eq 'VMS' and $options{"unlink_on_close"} && !$KEEP_ALL) {
         # make it auto delete on close by setting FAB$V_DLT bit
-        $fh = VMS::Stdio::vmssysopen($path, $OPENFLAGS, $perms, 'fop=dlt');
+        $fh = VMS::Stdio::vmssysopen($path, $BASEFLAGS | $open_mode, $perms, 'fop=dlt');
         $open_success = $fh;
       } else {
-        my $flags = ( ($options{"unlink_on_close"} && !$KEEP_ALL) ?
-                      $OPENTEMPFLAGS :
-                      $OPENFLAGS );
+        my $flags = $BASEFLAGS | $open_mode;
+        $flags |= $TEMPEXTRAFLAGS if ($options{"unlink_on_close"} && !$KEEP_ALL);
         $flags |= $LOCKFLAG if (defined $LOCKFLAG && $options{use_exlock});
         $open_success = sysopen($fh, $path, $flags, $perms);
       }
@@ -1367,6 +1379,15 @@ Use C<PERMS> to change this:
 
   ($fh, $filename) = tempfile($template, PERMS => 0666);
 
+By default, the temp file is opened in read-write mode (C<O_RDWR>).
+Use C<MODE> to open the file in a different mode. The value must be
+a valid Fcntl flag such as C<O_WRONLY>. This is useful when you need
+to pass the file handle to a module that requires a write-only or
+read-only descriptor (e.g. C<PerlIO::gzip>).
+
+  use Fcntl qw/ O_WRONLY /;
+  ($fh, $filename) = tempfile($template, MODE => O_WRONLY);
+
 Options can be combined as required.
 
 Will croak() if there is an error.
@@ -1380,6 +1401,8 @@ TMPDIR flag available since 0.19.
 EXLOCK flag available since 0.19.
 
 PERMS flag available since 0.2310.
+
+MODE flag available since 0.2313.
 
 =cut
 
@@ -1399,6 +1422,7 @@ sub tempfile {
                  "TMPDIR" => 0,     # Place tempfile in tempdir if template specified
                  "EXLOCK" => 0,     # Open file with O_EXLOCK
                  "PERMS"  => undef, # File permissions
+                 "MODE"   => undef, # File open mode (e.g. O_RDWR, O_WRONLY)
                 );
 
   # Check to see whether we have an odd or even number of arguments
@@ -1482,6 +1506,7 @@ sub tempfile {
                                     "ErrStr"           => \$errstr,
                                     "use_exlock"       => $options{EXLOCK},
                                     "file_permissions" => $options{PERMS},
+                                    (defined $options{MODE} ? ("open_mode" => $options{MODE}) : ()),
                                    ) );
 
   # Set up an exit handler that can do whatever is right for the
