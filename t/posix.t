@@ -29,15 +29,8 @@ print "# TMPNAM: in list context: $fh $tmpnam\n";
 # File is opened - make sure it exists
 ok( (-e $tmpnam ));
 
-# Unlink it - a possible NFS issue again if TMPDIR is not a local disk
-my $status = unlink0($fh, $tmpnam);
-if ($status) {
-  ok( $status );
-} else {
-    SKIP: {
-        skip("Skip test failed probably due to \$TMPDIR being on NFS",1);
-    }
-}
+# Unlink it - on NFS the unlink is deferred to program exit, but still succeeds
+ok( unlink0($fh, $tmpnam) );
 
 # TMPFILE
 

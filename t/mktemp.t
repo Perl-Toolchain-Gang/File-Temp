@@ -72,17 +72,8 @@ print "# MKSTEMPS: File is $template -> $fname fileno=".fileno($fh)."\n";
 # Check if the file exists
 ok( (-e $fname) );
 
-# This fails if you are running on NFS
-# If this test fails simply skip it rather than doing a hard failure
-$status = unlink0($fh, $fname);
-
-if ($status) {
-  ok($status);
-} else {
-    SKIP: {
-        skip("Skip test failed probably due to cwd being on NFS",1)
-    }
-}
+# On NFS the unlink is deferred to program exit, but still succeeds
+ok( unlink0($fh, $fname) );
 
 # MKDTEMP
 # Temp directory

@@ -2105,8 +2105,9 @@ using autoflush (this is usually overcome by waiting a while after
 writing to the tempfile before attempting to C<unlink0> it).
 
 Finally, on NFS file systems the link count of the file handle does
-not always go to zero immediately after unlinking. Currently, this
-command is expected to fail on NFS disks.
+not always go to zero immediately after unlinking. In this case the
+unlink is deferred until the program exits, and this command still
+returns true.
 
 This function is disabled if the global variable $KEEP_ALL is true
 and an unlink on open file is supported. If the unlink is to be deferred
