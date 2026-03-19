@@ -8,6 +8,8 @@
 use Test::More tests => 12;
 
 use strict;
+use Config;
+use Cwd;
 use File::Spec;
 
 # Set up END block - this needs to happen before we load
@@ -101,6 +103,13 @@ sub test_security {
     if ( $< < File::Temp->top_system_uid() ){
         skip("Skip Test inappropriate for root", 2);
         return;
+    }
+    if ( $Config{afs} && $Config{afs} eq "true" ) {
+        my $cwd = Cwd::cwd();
+        if ( $cwd && $cwd =~ /^\Q$Config{afsroot}/ ) {
+            skip "AFS filesystem", 2;
+            return;
+        }
     }
     my ($fh2, $fname2) = eval { tempfile ($template,  UNLINK => 1 ); };
     if (defined $fname2) {
