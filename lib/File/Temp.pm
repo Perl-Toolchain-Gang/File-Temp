@@ -1290,9 +1290,9 @@ files, as specified by the tmpdir() function in L<File::Spec>.
   ($fh, $filename) = tempfile($template);
 
 Create a temporary file in the current directory using the supplied
-template.  Trailing `X' characters are replaced with random letters to
-generate the filename.  At least four `X' characters must be present
-at the end of the template.
+template.  Trailing `X' characters are replaced with randomly selected
+letters, digits, and underscores to generate the filename.  At least
+four `X' characters must be present at the end of the template.
 
   ($fh, $filename) = tempfile($template, SUFFIX => $suffix)
 
@@ -1587,8 +1587,9 @@ Create a directory in tmpdir() (see L<File::Spec|File::Spec>).
 
 Create a directory from the supplied template. This template is
 similar to that described for tempfile(). `X' characters at the end
-of the template are replaced with random letters to construct the
-directory name. At least four `X' characters must be in the template.
+of the template are replaced with randomly selected letters,
+digits, and underscores to construct the directory name. At least four
+`X' characters must be in the template.
 
   $tempdir = tempdir ( DIR => $dir );
 
