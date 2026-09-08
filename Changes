@@ -1,4 +1,6 @@
 {{$NEXT}}
+          - Clarify that template replacements use letters, digits,
+            and underscores in the tempfile and tempdir documentation.
 
 0.2312    2025-09-01 18:56:18Z
           - fix filename check for VMS (Craig Berry, GH#44)
