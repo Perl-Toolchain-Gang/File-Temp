@@ -1343,6 +1343,11 @@ NT uses the C<O_TEMPORARY> flag) the file is marked for deletion when
 the program ends (equivalent to setting UNLINK to 1). The C<UNLINK>
 flag is ignored if present.
 
+Ignored, not ignored twice: the name is released as soon as the tempfile is
+made, and it is not also registered for removal at exit.  Registering it
+meant that the exit handler unlinked whatever file was at that name by then,
+which after another process had taken it was not this one's (GH#56).
+
   (undef, $filename) = tempfile($template, OPEN => 0);
 
 This will return the filename based on the template but
@@ -1484,16 +1489,20 @@ sub tempfile {
                                     "file_permissions" => $options{PERMS},
                                    ) );
 
-  # Set up an exit handler that can do whatever is right for the
-  # system. This removes files at exit when requested explicitly or when
-  # system is asked to unlink_on_close but is unable to do so because
-  # of OS limitations.
-  # The latter should be achieved by using a tied filehandle.
-  # Do not check return status since this is all done with END blocks.
-  _deferred_unlink($fh, $path, 0) if $options{"UNLINK"};
-
   # Return
   if (wantarray()) {
+
+    # Set up an exit handler that can do whatever is right for the
+    # system. This removes files at exit when requested explicitly or when
+    # system is asked to unlink_on_close but is unable to do so because
+    # of OS limitations.
+    # The latter should be achieved by using a tied filehandle.
+    # Do not check return status since this is all done with END blocks.
+    #
+    # In list context only: the file's name is being handed out, so the
+    # name has to be there at exit, and whoever has it can have made
+    # another file by then.  See GH#56.
+    _deferred_unlink($fh, $path, 0) if $options{"UNLINK"};
 
     if ($options{'OPEN'}) {
       return ($fh, $path);
@@ -1508,6 +1517,14 @@ sub tempfile {
     unlink0($fh, $path) or croak "Error unlinking file $path using unlink0";
 
     # Return just the filehandle.
+    #
+    # No name is being handed out, so nothing else can be made at this
+    # name by anyone who knows it — unless the name was released and
+    # another process took it, which is what unlink0's deferred path
+    # leaves behind.  So the deferred removal is set up by unlink0, when
+    # and only when it has to be, and not here before the unlink.
+    # Registering it here too meant the exit handler unlinked a name that
+    # might by then be another process's file.  See GH#56.
     return $fh;
   }
 
