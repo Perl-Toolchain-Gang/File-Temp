@@ -1,4 +1,8 @@
 {{$NEXT}}
+          - a scalar tempfile(UNLINK => 1) no longer registers its name for
+            removal at exit as well as unlinking it, so the exit handler
+            doesn't unlink another process's file that has since taken the
+            name (GH#56)
 
 0.2312    2025-09-01 18:56:18Z
           - fix filename check for VMS (Craig Berry, GH#44)
